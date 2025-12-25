@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>StudentRecordHub - Advanced</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+/* GENERAL STYLES */
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 0;
+    transition: background 0.3s, color 0.3s;
+}
+
+.container {
+    max-width: 1000px;
+    margin: auto;
+    padding: 25px;
+}
+
+h1 {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+.form-group, .search-group {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 15px;
+}
+
+input, select {
+    flex: 1;
+    padding: 10px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+}
+
+button {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+#addBtn { background: #667eea; color: #fff; }
+#addBtn:hover { background: #5a67d8; }
+#clearBtn { background: #f6ad55; color: #fff; }
+#clearBtn:hover { background: #dd6b20; }
+#exportBtn { background: #38b2ac; color: #fff; }
+#exportBtn:hover { background: #319795; }
+.theme-toggle { background: #805ad5; color: #fff; }
+.theme-toggle:hover { background: #6b46c1; }
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+
+th, td {
+    padding: 12px;
+    border: 1px solid #ddd;
+    text-align: center;
+}
+
+th { cursor: pointer; background-color: #667eea; color: #fff; }
+
+.edit-btn { background: #38a169; color: #fff; }
+.edit-btn:hover { background: #2f855a; }
+.delete-btn { background: #e53e3e; color: #fff; }
+.delete-btn:hover { background: #c53030; }
+
+.badge {
+    padding: 4px 8px;
+    border-radius: 6px;
+    color: #fff;
+    font-weight: bold;
+}
+
+#notification {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: #38a169;
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 6px;
+    display: none;
+    opacity: 0;
+    transition: opacity 0.5s;
+}
+
+.stats {
+    display: flex;
+    justify-content: space-around;
+    margin-top: 20px;
+}
+
+.stats div {
+    background: #edf2f7;
+    padding: 15px;
+    border-radius: 10px;
+    text-align: center;
+    flex: 1;
+    margin: 5px;
+}
+
+/* DARK THEME */
+body.dark {
+    background: #1a202c;
+    color: #e2e8f0;
+}
+
+body.dark table, body.dark th, body.dark td {
+    border-color: #4a5568;
+}
+
+body.dark th { background: #4c51bf; color: #fff; }
+
+body.dark .stats div { background: #2d3748; color: #e2e8f0; }
+
+@media(max-width:768px){
+    .form-group, .search-group {
+        flex-direction: column;
+    }
+    input, button, select { width: 100%; flex: unset; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <h1>StudentRecordHub</h1>
+
+    <!-- Form -->
+    <div class="form-group">
+        <input type="text" id="studentName" placeholder="Student Name">
+        <input type="text" id="studentRoll" placeholder="Roll Number">
+        <select id="studentDept">
+            <option value="">Select Department</option>
+            <option value="CSE">CSE</option>
+            <option value="ECE">ECE</option>
+            <option value="MECH">MECH</option>
+            <option value="CIVIL">CIVIL</option>
+        </select>
+        <button id="addBtn" onclick="addOrUpdateStudent()">Add / Update</button>
+        <button id="clearBtn" onclick="clearAll()">Clear All</button>
+        <button id="exportBtn" onclick="exportCSV()">Export CSV</button>
+        <button class="theme-toggle" onclick="toggleTheme()">🌙 Toggle Theme</button>
+    </div>
+
+    <!-- Search -->
+    <div class="search-group">
+        <input type="text" id="searchInput" placeholder="Search Student..." onkeyup="searchStudent()">
+    </div>
+
+    <!-- Student Table -->
+    <table>
+        <thead>
+            <tr>
+                <th onclick="sortTable('name')">Name ⬍</th>
+                <th onclick="sortTable('roll')">Roll No ⬍</th>
+                <th onclick="sortTable('dept')">Department ⬍</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody id="studentTable"></tbody>
+    </table>
+
+    <!-- Stats -->
+    <div class="stats">
+        <div>Total Students: <span id="totalStudents">0</span></div>
+        <div>CSE: <span id="cseCount">0</span></div>
+        <div>ECE: <span id="eceCount">0</span></div>
+        <div>MECH: <span id="mechCount">0</span></div>
+        <div>CIVIL: <span id="civilCount">0</span></div>
+    </div>
+</div>
+
+<div id="notification"></div>
+
+<script>
+// Data and edit index
+let students = JSON.parse(localStorage.getItem("students")) || [];
+let editIndex = -1;
+
+// Display students
+function displayStudents(list = students) {
+    const table = document.getElementById("studentTable");
+    table.innerHTML = "";
+    list.forEach((student, index) => {
+        const color = getDeptColor(student.dept);
+        table.innerHTML += `
+        <tr>
+            <td>${student.name}</td>
+            <td>${student.roll}</td>
+            <td><span class="badge" style="background:${color}">${student.dept}</span></td>
+            <td>
+                <button class="edit-btn" onclick="editStudent(${index})">Edit</button>
+                <button class="delete-btn" onclick="deleteStudent(${index})">Delete</button>
+            </td>
+        </tr>
+        `;
+    });
+    updateStats();
+}
+
+// Add or Update Student with Roll and Name Check
+function addOrUpdateStudent() {
+    const name = document.getElementById("studentName").value.trim();
+    const roll = document.getElementById("studentRoll").value.trim();
+    const dept = document.getElementById("studentDept").value;
+
+    if(!name || !roll || !dept) { 
+        showNotification("Please fill all fields!", "red"); 
+        return; 
+    }
+
+    // Check roll number uniqueness
+    if(editIndex === -1 && students.some(s => s.roll === roll)) {
+        showNotification("Roll Number already exists! Select another one.", "red");
+        return;
+    }
+
+    // Check student name uniqueness
+    if(editIndex === -1 && students.some(s => s.name.toLowerCase() === name.toLowerCase())) {
+        showNotification("Student name already exists! Consider adding initials.", "blue");
+        return;
+    }
+
+    if(editIndex >= 0) {
+        // Editing checks
+        if(students.some((s, idx) => s.roll === roll && idx !== editIndex)) {
+            showNotification("Roll Number already exists! Select another one.", "red");
+            return;
+        }
+        if(students.some((s, idx) => s.name.toLowerCase() === name.toLowerCase() && idx !== editIndex)) {
+            showNotification("Student name already exists! Consider adding initials.", "blue");
+            return;
+        }
+        students[editIndex] = {name, roll, dept};
+        editIndex = -1;
+        showNotification("Student updated successfully!");
+    } else {
+        students.push({name, roll, dept});
+        showNotification("Student added successfully!");
+    }
+
+    localStorage.setItem("students", JSON.stringify(students));
+    clearForm();
+    displayStudents();
+}
+
+// Edit
+function editStudent(index) {
+    document.getElementById("studentName").value = students[index].name;
+    document.getElementById("studentRoll").value = students[index].roll;
+    document.getElementById("studentDept").value = students[index].dept;
+    editIndex = index;
+}
+
+// Delete
+function deleteStudent(index) {
+    if(confirm("Are you sure you want to delete this student?")) {
+        students.splice(index,1);
+        localStorage.setItem("students", JSON.stringify(students));
+        displayStudents();
+        showNotification("Student deleted successfully!", "orange");
+    }
+}
+
+// Clear all
+function clearAll() {
+    if(confirm("Are you sure you want to delete all records?")) {
+        students = [];
+        localStorage.setItem("students", JSON.stringify(students));
+        displayStudents();
+        showNotification("All records cleared!", "orange");
+    }
+}
+
+// Clear form
+function clearForm() {
+    document.getElementById("studentName").value = "";
+    document.getElementById("studentRoll").value = "";
+    document.getElementById("studentDept").value = "";
+}
+
+// Search with "not found" message
+function searchStudent() {
+    const query = document.getElementById("searchInput").value.toLowerCase();
+    const filtered = students.filter(s => 
+        s.name.toLowerCase().includes(query) ||
+        s.roll.toLowerCase().includes(query) ||
+        s.dept.toLowerCase().includes(query)
+    );
+
+    displayStudents(filtered);
+
+    if(query && filtered.length === 0) {
+        showNotification("Student name doesn’t exist! You can add or update their name.", "blue");
+    }
+}
+
+// Sort table
+let sortOrder = {name:true, roll:true, dept:true};
+function sortTable(key) {
+    students.sort((a,b)=>{
+        if(a[key].toLowerCase() < b[key].toLowerCase()) return sortOrder[key] ? -1:1;
+        if(a[key].toLowerCase() > b[key].toLowerCase()) return sortOrder[key] ? 1:-1;
+        return 0;
+    });
+    sortOrder[key] = !sortOrder[key];
+    displayStudents();
+}
+
+// Department color
+function getDeptColor(dept){
+    switch(dept){
+        case "CSE": return "#4299e1";
+        case "ECE": return "#ed64a6";
+        case "MECH": return "#f6ad55";
+        case "CIVIL": return "#38a169";
+        default: return "#718096";
+    }
+}
+
+// Update stats
+function updateStats(){
+    document.getElementById("totalStudents").textContent = students.length;
+    document.getElementById("cseCount").textContent = students.filter(s=>s.dept==="CSE").length;
+    document.getElementById("eceCount").textContent = students.filter(s=>s.dept==="ECE").length;
+    document.getElementById("mechCount").textContent = students.filter(s=>s.dept==="MECH").length;
+    document.getElementById("civilCount").textContent = students.filter(s=>s.dept==="CIVIL").length;
+}
+
+// Notifications
+function showNotification(msg, color="#38a169"){
+    const n = document.getElementById("notification");
+    n.textContent = msg;
+    n.style.background = color;
+    n.style.display = "block";
+    n.style.opacity = "1";
+    setTimeout(()=>{ n.style.opacity="0"; setTimeout(()=>n.style.display="none",500); },2000);
+}
+
+// Export CSV
+function exportCSV(){
+    if(students.length===0){ showNotification("No records to export","red"); return; }
+    let csv = "Name,Roll,Department\n";
+    students.forEach(s=>{ csv += `${s.name},${s.roll},${s.dept}\n`; });
+    const blob = new Blob([csv],{type:"text/csv"});
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "StudentRecordHub.csv";
+    link.click();
+    showNotification("CSV Exported!");
+}
+
+// Theme toggle
+function toggleTheme(){
+    document.body.classList.toggle("dark");
+}
+
+// Initial display
+displayStudents();
+</script>
+
+</body>
+</html>
